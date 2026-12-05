@@ -150,9 +150,30 @@ adminIngress:
   tls: []
 
 extraEnv: []
-# Example OTel export:
+# Example Redis (distributed rate-limit) + OTel:
 # extraEnv:
+#   - name: PULSEGW_REDIS_URL
+#     value: redis://pulsegw-redis-master:6379
 #   - name: OTEL_EXPORTER_OTLP_ENDPOINT
 #     value: http://otel-collector.observability.svc:4317
+#
+# External Redis is preferred; or enable a chart dependency / subchart yourself.
+redis:
+  # Documentation only — wire via extraEnv.PULSEGW_REDIS_URL
+  url: ""
+
 extraVolumeMounts: []
 extraVolumes: []
+# mTLS example (listener client_ca_file / upstream client certs):
+# extraVolumes:
+#   - name: mtls
+#     secret:
+#       secretName: pulsegw-mtls
+# extraVolumeMounts:
+#   - name: mtls
+#     mountPath: /etc/pulsegw/tls
+#     readOnly: true
+# Then in gateway.yaml:
+#   listeners[].tls.client_ca_file: /etc/pulsegw/tls/ca.crt
+#   upstreams[].client_cert_file: /etc/pulsegw/tls/tls.crt
+#   upstreams[].client_key_file: /etc/pulsegw/tls/tls.key

@@ -69,6 +69,13 @@ curl -H "Authorization: Bearer pulsegw-dev-token" http://127.0.0.1:9180/admin/he
 
 Keep `adminToken.value` / gateway YAML `admin.token` and the UI login token in sync.
 
+### Redis + mTLS
+
+`charts/pulsegw/values.yaml` documents:
+
+- `extraEnv` → `PULSEGW_REDIS_URL` for distributed rate-limit
+- `extraVolumes` / `extraVolumeMounts` → mount a Secret for listener `client_ca_file` and upstream client cert/key paths
+
 ## Make targets
 
 ```bash
