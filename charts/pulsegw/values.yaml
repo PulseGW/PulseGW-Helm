@@ -63,6 +63,15 @@ config:
       address: "0.0.0.0:9180"
       # Overridden at runtime by PULSEGW_ADMIN_TOKEN from Secret.
       token: "pulsegw-dev-token"
+      # Optional durable config versions (PVC) / Postgres:
+      # persist:
+      #   backend: file
+      #   path: /var/lib/pulsegw/config-versions.json
+      #   # backend: postgres
+      #   # postgres_url: postgres://pulsegw:pulsegw@postgres:5432/pulsegw
+      # scim:
+      #   token: "scim-secret"
+      #   persist_path: /var/lib/pulsegw/scim.json
 
     upstreams:
       - id: httpbin
