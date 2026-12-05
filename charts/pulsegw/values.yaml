@@ -1,0 +1,153 @@
+## Default values for PulseGW.
+
+replicaCount: 1
+
+image:
+  repository: pulsegw
+  tag: local
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  fsGroup: 10001
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+## Proxy data plane
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+
+## Admin / control plane (separate Service)
+adminService:
+  enabled: true
+  type: ClusterIP
+  port: 9180
+  annotations: {}
+
+## Gateway YAML rendered into a ConfigMap and mounted at config.mountPath
+config:
+  mountPath: /etc/pulsegw
+  fileName: gateway.yaml
+  # Override entirely, or leave empty to use the chart's default template.
+  gateway: |
+    listeners:
+      - address: "0.0.0.0:8080"
+
+    admin:
+      address: "0.0.0.0:9180"
+      token: "pulsegw-dev-token"
+
+    upstreams:
+      - id: httpbin
+        scheme: http
+        lb: round_robin
+        nodes:
+          - host: httpbin.default.svc.cluster.local
+            port: 80
+            weight: 1
+
+    routes:
+      - id: httpbin-get
+        uri: /get
+        methods: [GET]
+        upstream_id: httpbin
+        priority: 10
+        plugins:
+          - name: logging
+            enabled: true
+            config: {}
+          - name: cors
+            enabled: true
+            config:
+              allow_origins: "*"
+
+adminToken:
+  # If set, creates a Secret and patches token via env is NOT supported yet;
+  # token lives in gateway YAML. Prefer sealing the ConfigMap/Secret yourself.
+  existingSecret: ""
+  # When empty, chart embeds token from config.gateway admin.token.
+  value: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 80
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+livenessProbe:
+  httpGet:
+    path: /admin/health
+    port: admin
+    httpHeaders:
+      - name: Authorization
+        value: Bearer pulsegw-dev-token
+  initialDelaySeconds: 5
+  periodSeconds: 10
+
+readinessProbe:
+  httpGet:
+    path: /admin/health
+    port: admin
+    httpHeaders:
+      - name: Authorization
+        value: Bearer pulsegw-dev-token
+  initialDelaySeconds: 3
+  periodSeconds: 5
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: pulsegw.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+adminIngress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: pulsegw-admin.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+extraEnv: []
+extraVolumeMounts: []
+extraVolumes: []

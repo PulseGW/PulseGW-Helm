@@ -1,0 +1,18 @@
+PulseGW has been deployed as {{ include "pulsegw.fullname" . }}.
+
+Proxy Service:  {{ include "pulsegw.fullname" . }}:{{ .Values.service.port }}
+{{- if .Values.adminService.enabled }}
+Admin Service:  {{ include "pulsegw.fullname" . }}-admin:{{ .Values.adminService.port }}
+{{- end }}
+
+Port-forward for a quick smoke test:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "pulsegw.fullname" . }} 8080:{{ .Values.service.port }}
+{{- if .Values.adminService.enabled }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "pulsegw.fullname" . }}-admin 9180:{{ .Values.adminService.port }}
+
+  curl -H "Authorization: Bearer {{ include "pulsegw.probeToken" . }}" http://127.0.0.1:9180/admin/health
+{{- end }}
+
+Image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+Build the image from https://github.com/keremzytn/PulseGW-Docker before installing if using the default tag.

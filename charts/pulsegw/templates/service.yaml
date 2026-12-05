@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pulsegw.fullname" . }}
+  labels:
+    {{- include "pulsegw.labels" . | nindent 4 }}
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: proxy
+      protocol: TCP
+      name: proxy
+  selector:
+    {{- include "pulsegw.selectorLabels" . | nindent 4 }}
+{{- if .Values.adminService.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pulsegw.fullname" . }}-admin
+  labels:
+    {{- include "pulsegw.labels" . | nindent 4 }}
+    app.kubernetes.io/component: admin
+  {{- with .Values.adminService.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.adminService.type }}
+  ports:
+    - port: {{ .Values.adminService.port }}
+      targetPort: admin
+      protocol: TCP
+      name: admin
+  selector:
+    {{- include "pulsegw.selectorLabels" . | nindent 4 }}
+{{- end }}
