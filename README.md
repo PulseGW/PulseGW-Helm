@@ -52,6 +52,12 @@ helm upgrade --install pulsegw-ui charts/pulsegw-admin \
 
 > Use release name `pulsegw-ui` so it does not collide with the gateway chart’s `pulsegw-admin` Admin API Service.
 
+## HA control plane (rolling upgrade)
+
+- Keep `podDisruptionBudget.enabled: true` (default chart ships a PDB template) so at least one gateway/CP pod stays ready during drains.
+- For multi-replica **control** role, mount a shared volume for `admin.ha.lease_path` and set `admin.ha.enabled: true` with a per-pod `advertise_url` (see PulseGW docs: HA control plane).
+- Prefer `replicaCount`/`HPA` changes with PDB `minAvailable: 1` (or equivalent) before chaos-killing the leader; expect failover within `lease_ttl_secs`.
+
 ## Smoke test
 
 ```bash

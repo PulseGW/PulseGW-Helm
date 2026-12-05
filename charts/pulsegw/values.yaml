@@ -149,8 +149,9 @@ adminIngress:
           pathType: Prefix
   tls: []
 
+## Keep ≥1 pod during rolling upgrades / node drains (HA CP guidance).
 podDisruptionBudget:
-  enabled: false
+  enabled: true
   minAvailable: 1
   maxUnavailable: null
 
