@@ -1,61 +1,72 @@
 # PulseGW Helm
 
-Helm charts for [PulseGW](https://github.com/keremzytn/PulseGW).
+Helm charts for [PulseGW](https://github.com/keremzytn/PulseGW) and [PulseGW-Admin](https://github.com/keremzytn/PulseGW-Admin).
 
-## Chart
+## Charts
 
 | Chart | Path | Description |
 |-------|------|-------------|
-| `pulsegw` | [`charts/pulsegw`](charts/pulsegw) | Gateway Deployment, Services, ConfigMap, optional Ingress/HPA |
+| `pulsegw` | [`charts/pulsegw`](charts/pulsegw) | Gateway Deployment, proxy/admin Services, ConfigMap, Ingress, HPA |
+| `pulsegw-admin` | [`charts/pulsegw-admin`](charts/pulsegw-admin) | Admin UI (nginx SPA) |
 
 ## Prerequisites
 
 - Kubernetes 1.25+
 - Helm 3.12+
-- A PulseGW container image (build via [PulseGW-Docker](https://github.com/keremzytn/PulseGW-Docker))
+- Images from [PulseGW-Docker](https://github.com/keremzytn/PulseGW-Docker)
 
 ```bash
-# from PulseGW-Docker (sibling workspace folder)
-docker compose build pulsegw
-# tag/push to your registry, then set image.repository / image.tag
+# sibling workspace
+cd ../PulseGW-Docker
+docker compose -f docker-compose.local.yml build
 ```
 
-## Install
+## Install gateway
 
 ```bash
 helm lint charts/pulsegw
 helm upgrade --install pulsegw charts/pulsegw \
   --namespace pulsegw --create-namespace \
   --set image.repository=pulsegw \
-  --set image.tag=local \
+  --set image.tag=dev \
   --set image.pullPolicy=IfNotPresent
 ```
+
+## Install admin UI
+
+Build the admin image with a browser-reachable Admin API URL:
+
+```bash
+docker build -f ../PulseGW-Docker/Dockerfile.admin.local \
+  --build-context docker=../PulseGW-Docker \
+  --build-arg VITE_ADMIN_BASE_URL=http://127.0.0.1:9180 \
+  -t pulsegw-admin:dev ../PulseGW-Admin
+
+helm upgrade --install pulsegw-ui charts/pulsegw-admin \
+  --namespace pulsegw \
+  --set image.repository=pulsegw-admin \
+  --set image.tag=dev \
+  --set adminApiUrl=http://127.0.0.1:9180
+```
+
+> Use release name `pulsegw-ui` so it does not collide with the gateway chart’s `pulsegw-admin` Admin API Service.
 
 ## Smoke test
 
 ```bash
 kubectl -n pulsegw port-forward svc/pulsegw 8080:8080 &
 kubectl -n pulsegw port-forward svc/pulsegw-admin 9180:9180 &
+kubectl -n pulsegw port-forward svc/pulsegw-ui 8081:80 &
 
 curl -H "Authorization: Bearer pulsegw-dev-token" http://127.0.0.1:9180/admin/health
 ```
 
 ## Configuration
 
-See [`charts/pulsegw/values.yaml`](charts/pulsegw/values.yaml).
+- Gateway: [`charts/pulsegw/values.yaml`](charts/pulsegw/values.yaml)
+- Admin UI: [`charts/pulsegw-admin/values.yaml`](charts/pulsegw-admin/values.yaml)
 
-Important knobs:
-
-| Key | Meaning |
-|-----|---------|
-| `image.*` | Container image |
-| `config.gateway` | Full gateway YAML (ConfigMap) |
-| `adminToken.value` | Bearer used in probes (keep in sync with YAML token) |
-| `service` / `adminService` | Proxy + Admin Services |
-| `ingress` / `adminIngress` | Optional Ingress |
-| `autoscaling` | Optional HPA |
-
-Default `config.gateway` points upstream `httpbin` at `httpbin.default.svc.cluster.local` — override for your cluster.
+Keep `adminToken.value` / gateway YAML `admin.token` and the UI login token in sync.
 
 ## Make targets
 
@@ -64,7 +75,9 @@ make lint
 make template
 make package
 make install
+make install-admin
 make uninstall
+make uninstall-admin
 ```
 
 ## License

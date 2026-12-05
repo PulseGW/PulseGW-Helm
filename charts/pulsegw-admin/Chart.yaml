@@ -1,0 +1,18 @@
+apiVersion: v2
+name: pulsegw-admin
+description: Helm chart for PulseGW Admin UI
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/keremzytn/PulseGW-Admin
+sources:
+  - https://github.com/keremzytn/PulseGW-Admin
+  - https://github.com/keremzytn/PulseGW-Docker
+  - https://github.com/keremzytn/PulseGW-Helm
+keywords:
+  - api-gateway
+  - dashboard
+  - pulsegw
+maintainers:
+  - name: keremzytn
+    url: https://github.com/keremzytn

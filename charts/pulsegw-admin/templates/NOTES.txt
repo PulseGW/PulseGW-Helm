@@ -1,0 +1,12 @@
+PulseGW Admin UI deployed as {{ include "pulsegw-admin.fullname" . }}.
+
+Service: {{ include "pulsegw-admin.fullname" . }}:{{ .Values.service.port }}
+
+Port-forward:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "pulsegw-admin.fullname" . }} 8081:{{ .Values.service.port }}
+
+Open http://127.0.0.1:8081
+
+The SPA calls Admin API at: {{ .Values.adminApiUrl }}
+Rebuild the admin image with matching VITE_ADMIN_BASE_URL if you change that URL.
