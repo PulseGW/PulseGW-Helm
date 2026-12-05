@@ -8,6 +8,7 @@ Helm charts for [PulseGW](https://github.com/keremzytn/PulseGW) and [PulseGW-Adm
 |-------|------|-------------|
 | `pulsegw` | [`charts/pulsegw`](charts/pulsegw) | Gateway Deployment, proxy/admin Services, ConfigMap, Ingress, HPA |
 | `pulsegw-admin` | [`charts/pulsegw-admin`](charts/pulsegw-admin) | Admin UI (nginx SPA) |
+| `pulsegw-ingress` | [PulseGW-Ingress](https://github.com/keremzytn/PulseGW-Ingress/tree/main/charts/pulsegw-ingress) | Ingress / Gateway API controller (separate repo) |
 
 ## Prerequisites
 

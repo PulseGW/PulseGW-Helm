@@ -55,6 +55,7 @@ config:
 
     admin:
       address: "0.0.0.0:9180"
+      # Overridden at runtime by PULSEGW_ADMIN_TOKEN from Secret.
       token: "pulsegw-dev-token"
 
     upstreams:
@@ -82,11 +83,11 @@ config:
               allow_origins: "*"
 
 adminToken:
-  # If set, creates a Secret and patches token via env is NOT supported yet;
-  # token lives in gateway YAML. Prefer sealing the ConfigMap/Secret yourself.
+  # Create chart Secret unless existingSecret is set.
   existingSecret: ""
-  # When empty, chart embeds token from config.gateway admin.token.
-  value: ""
+  secretKey: token
+  # Token value for generated Secret + probes. Override in production.
+  value: "pulsegw-dev-token"
 
 resources:
   requests:
@@ -149,5 +150,9 @@ adminIngress:
   tls: []
 
 extraEnv: []
+# Example OTel export:
+# extraEnv:
+#   - name: OTEL_EXPORTER_OTLP_ENDPOINT
+#     value: http://otel-collector.observability.svc:4317
 extraVolumeMounts: []
 extraVolumes: []

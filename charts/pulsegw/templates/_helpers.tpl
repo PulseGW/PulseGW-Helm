@@ -60,12 +60,23 @@ Service account name
 {{- end }}
 
 {{/*
-Admin bearer used in probes (best-effort parse from gateway YAML token line).
+Admin bearer used in probes and Secret.
 */}}
 {{- define "pulsegw.probeToken" -}}
 {{- if .Values.adminToken.value -}}
 {{- .Values.adminToken.value -}}
 {{- else -}}
 pulsegw-dev-token
+{{- end -}}
+{{- end }}
+
+{{/*
+Secret name holding the admin API token.
+*/}}
+{{- define "pulsegw.adminSecretName" -}}
+{{- if .Values.adminToken.existingSecret -}}
+{{- .Values.adminToken.existingSecret -}}
+{{- else -}}
+{{- printf "%s-admin" (include "pulsegw.fullname" .) -}}
 {{- end -}}
 {{- end }}
