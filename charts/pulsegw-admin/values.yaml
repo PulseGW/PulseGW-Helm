@@ -73,8 +73,7 @@ ingress:
           pathType: Prefix
   tls: []
 
-## Browser-facing Admin API base URL baked into the SPA at image build time.
-## Rebuild the admin image with matching VITE_ADMIN_BASE_URL when changing this.
+## Browser-facing Admin API base URL injected at runtime via /config.json ConfigMap.
 adminApiUrl: http://127.0.0.1:9180
 
 extraEnv: []

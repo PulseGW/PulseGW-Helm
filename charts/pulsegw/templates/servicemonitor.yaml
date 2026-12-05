@@ -1,0 +1,23 @@
+{{- if .Values.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "pulsegw.fullname" . }}
+  labels:
+    {{- include "pulsegw.labels" . | nindent 4 }}
+    {{- with .Values.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "pulsegw.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: admin
+  endpoints:
+    - port: admin
+      path: /admin/metrics
+      interval: {{ .Values.serviceMonitor.interval | default "30s" }}
+      bearerTokenSecret:
+        name: {{ include "pulsegw.adminSecretName" . }}
+        key: {{ .Values.adminToken.secretKey | default "token" }}
+{{- end }}
