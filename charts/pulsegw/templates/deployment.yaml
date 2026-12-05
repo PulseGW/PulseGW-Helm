@@ -51,6 +51,102 @@ spec:
             - name: config
               mountPath: {{ .Values.config.mountPath }}
       containers:
+        {{- if .Values.splitProcess.enabled }}
+        - name: data
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --role
+            - data
+            - --config
+            - {{ printf "%s/%s" .Values.config.mountPath .Values.config.fileName | quote }}
+          ports:
+            - name: proxy
+              containerPort: 8080
+              protocol: TCP
+            - name: admin
+              containerPort: 9180
+              protocol: TCP
+          env:
+            - name: RUST_LOG
+              value: info
+            - name: PULSEGW_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pulsegw.adminSecretName" . }}
+                  key: {{ .Values.adminToken.secretKey | default "token" }}
+            - name: PULSEGW_ADMIN_ADDRESS
+              value: "0.0.0.0:9180"
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.livenessProbe.httpGet.path }}
+              port: admin
+            initialDelaySeconds: {{ .Values.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.livenessProbe.periodSeconds }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.readinessProbe.httpGet.path }}
+              port: admin
+            initialDelaySeconds: {{ .Values.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.readinessProbe.periodSeconds }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: {{ .Values.config.mountPath }}
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+        - name: control
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --role
+            - control
+            - --config
+            - {{ printf "%s/%s" .Values.config.mountPath .Values.config.fileName | quote }}
+            - --config-watch-secs
+            - "0"
+          ports:
+            - name: control
+              containerPort: {{ .Values.splitProcess.controlPort | default 9181 }}
+              protocol: TCP
+          env:
+            - name: RUST_LOG
+              value: info
+            - name: PULSEGW_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pulsegw.adminSecretName" . }}
+                  key: {{ .Values.adminToken.secretKey | default "token" }}
+            - name: PULSEGW_ADMIN_ADDRESS
+              value: "0.0.0.0:{{ .Values.splitProcess.controlPort | default 9181 }}"
+            - name: PULSEGW_PERSIST_CONFIG
+              value: "1"
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: {{ .Values.config.mountPath }}
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+        {{- else }}
         - name: pulsegw
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
@@ -97,6 +193,7 @@ spec:
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+        {{- end }}
       volumes:
         - name: config-ro
           configMap:

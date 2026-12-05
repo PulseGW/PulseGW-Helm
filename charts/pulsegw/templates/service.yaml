@@ -34,7 +34,11 @@ spec:
   type: {{ .Values.adminService.type }}
   ports:
     - port: {{ .Values.adminService.port }}
+      {{- if .Values.splitProcess.enabled }}
+      targetPort: control
+      {{- else }}
       targetPort: admin
+      {{- end }}
       protocol: TCP
       name: admin
   selector:

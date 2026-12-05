@@ -2,11 +2,16 @@
 
 replicaCount: 1
 
-# Prefer GHCR digest pins in production, e.g. ghcr.io/OWNER/pulsegw:0.1.0@sha256:...
 image:
-  repository: pulsegw
-  tag: local
+  repository: ghcr.io/keremzytn/pulsegw
+  tag: "0.1.0"
   pullPolicy: IfNotPresent
+
+## Run control + data as separate containers in the same pod (shared emptyDir config).
+## Admin Service targets control (:9181); probes hit data observability (:9180).
+splitProcess:
+  enabled: false
+  controlPort: 9181
 
 imagePullSecrets: []
 nameOverride: ""
