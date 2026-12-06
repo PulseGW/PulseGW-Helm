@@ -6,4 +6,4 @@ metadata:
     {{- include "pulsegw.labels" . | nindent 4 }}
 data:
   {{ .Values.config.fileName }}: |
-{{- .Values.config.gateway | nindent 4 }}
+{{- tpl .Values.config.gateway . | nindent 4 }}

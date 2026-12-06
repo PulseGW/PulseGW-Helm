@@ -79,6 +79,10 @@ spec:
                   key: {{ .Values.adminToken.secretKey | default "token" }}
             - name: PULSEGW_ADMIN_ADDRESS
               value: "0.0.0.0:9180"
+            {{- if .Values.persist.allowInsecurePostgres }}
+            - name: PULSEGW_ALLOW_INSECURE_POSTGRES
+              value: "1"
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -99,6 +103,10 @@ spec:
           volumeMounts:
             - name: config
               mountPath: {{ .Values.config.mountPath }}
+            {{- if .Values.persist.pvc.enabled }}
+            - name: pulsegw-data
+              mountPath: /var/lib/pulsegw
+            {{- end }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -128,8 +136,10 @@ spec:
                   key: {{ .Values.adminToken.secretKey | default "token" }}
             - name: PULSEGW_ADMIN_ADDRESS
               value: "0.0.0.0:{{ .Values.splitProcess.controlPort | default 9181 }}"
-            - name: PULSEGW_PERSIST_CONFIG
+            {{- if .Values.persist.allowInsecurePostgres }}
+            - name: PULSEGW_ALLOW_INSECURE_POSTGRES
               value: "1"
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -143,6 +153,10 @@ spec:
           volumeMounts:
             - name: config
               mountPath: {{ .Values.config.mountPath }}
+            {{- if .Values.persist.pvc.enabled }}
+            - name: pulsegw-data
+              mountPath: /var/lib/pulsegw
+            {{- end }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -170,6 +184,10 @@ spec:
                 secretKeyRef:
                   name: {{ include "pulsegw.adminSecretName" . }}
                   key: {{ .Values.adminToken.secretKey | default "token" }}
+            {{- if .Values.persist.allowInsecurePostgres }}
+            - name: PULSEGW_ALLOW_INSECURE_POSTGRES
+              value: "1"
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -190,6 +208,10 @@ spec:
           volumeMounts:
             - name: config
               mountPath: {{ .Values.config.mountPath }}
+            {{- if .Values.persist.pvc.enabled }}
+            - name: pulsegw-data
+              mountPath: /var/lib/pulsegw
+            {{- end }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -200,6 +222,11 @@ spec:
             name: {{ include "pulsegw.fullname" . }}-config
         - name: config
           emptyDir: {}
+        {{- if .Values.persist.pvc.enabled }}
+        - name: pulsegw-data
+          persistentVolumeClaim:
+            claimName: {{ .Values.persist.pvc.name | default (printf "%s-data" (include "pulsegw.fullname" .)) }}
+        {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

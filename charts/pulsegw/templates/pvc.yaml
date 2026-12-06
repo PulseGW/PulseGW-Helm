@@ -1,0 +1,17 @@
+{{- if .Values.persist.pvc.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.persist.pvc.name | default (printf "%s-data" (include "pulsegw.fullname" .)) }}
+  labels:
+    {{- include "pulsegw.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - {{ .Values.persist.pvc.accessMode | default "ReadWriteOnce" }}
+  {{- with .Values.persist.pvc.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persist.pvc.size | default "1Gi" }}
+{{- end }}

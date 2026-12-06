@@ -5,10 +5,30 @@ Proxy Service:  {{ include "pulsegw.fullname" . }}:{{ .Values.service.port }}
 Admin Service:  {{ include "pulsegw.fullname" . }}-admin:{{ .Values.adminService.port }}
 {{- end }}
 
-GitOps: the ConfigMap is the source of truth. Admin API mutations update in-memory
-state only (disk write-back is off unless PULSEGW_PERSIST_CONFIG=1). Pod restarts
-re-seed from the ConfigMap. Prefer editing values/config and helm upgrade, or
-POST /admin/config/reload after mounting an updated file.
+GitOps: the ConfigMap seeds each pod. Prefer editing values/config and helm upgrade,
+or POST /admin/config/reload after mounting an updated file.
+{{- if .Values.persist.enabled }}
+
+Durable config versions: persist.backend={{ .Values.persist.backend }}
+  GET /admin/config → {"backend":"{{ .Values.persist.backend }}", ...}
+{{- if eq .Values.persist.backend "postgres" }}
+  Schema auto-migrates on CP start (optional migrate Job: persist.migrateJob.enabled).
+{{- end }}
+{{- else }}
+
+Admin mutations are in-memory / versioned in-process only unless persist.enabled=true
+(file or postgres). `--role control` (splitProcess) enables YAML write-back to the
+mounted config file.
+{{- end }}
+{{- if .Values.ha.enabled }}
+
+HA file lease: {{ .Values.ha.leasePath }} (enable persist.pvc with RWX for multi-replica).
+{{- end }}
+{{- if .Values.splitProcess.enabled }}
+
+splitProcess: data (:9180 observability) + control (:{{ .Values.splitProcess.controlPort }});
+Admin Service targets the control container.
+{{- end }}
 
 Listener / admin.address changes require a process restart (reload returns 409).
 
@@ -24,5 +44,6 @@ Port-forward for a quick smoke test:
 Image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
 Build the image from https://github.com/PulseGW/PulseGW-Docker before installing if using the default tag.
 {{- if gt (int .Values.replicaCount) 1 }}
-Note: replicaCount={{ .Values.replicaCount }} — set PULSEGW_REDIS_URL for shared rate-limit; Admin live edits are per-pod until GitOps reload.
+Note: replicaCount={{ .Values.replicaCount }} — set PULSEGW_REDIS_URL for shared rate-limit;
+{{- if not .Values.ha.enabled }} enable ha + shared PVC for multi-writer CP.{{- end }}
 {{- end }}

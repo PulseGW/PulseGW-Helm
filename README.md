@@ -34,6 +34,36 @@ helm upgrade --install pulsegw charts/pulsegw \
   --set adminToken.value="$(openssl rand -hex 32)"
 ```
 
+## Enterprise demo pack
+
+Overlay: [`charts/pulsegw/values-enterprise.yaml`](charts/pulsegw/values-enterprise.yaml) — Postgres (or file) config persist, in-pod split CP/DP, optional HA lease PVC, migrate Job.
+
+```bash
+# Postgres URL required for the default enterprise backend
+export POSTGRES_URL="postgres://pulsegw:secret@postgres:5432/pulsegw?sslmode=disable"
+export ALLOW_INSECURE_POSTGRES=true   # demo only
+make install-enterprise
+
+# Or file-backed lab (no Postgres):
+helm upgrade --install pulsegw charts/pulsegw \
+  --namespace pulsegw --create-namespace \
+  -f charts/pulsegw/values-enterprise.yaml \
+  --set image.repository=pulsegw --set image.tag=dev --set image.pullPolicy=IfNotPresent \
+  --set adminToken.value="$(openssl rand -hex 32)" \
+  --set persist.backend=file --set persist.pvc.enabled=true \
+  --set persist.postgresUrl="" --set persist.migrateJob.enabled=false
+```
+
+Top-level values (also injectable into the default `config.gateway` via `tpl`):
+
+| Key | Purpose |
+|-----|---------|
+| `persist.enabled` / `backend` / `postgresUrl` | Durable config versions |
+| `persist.pvc.*` | PVC for file persist + HA lease |
+| `persist.migrateJob.enabled` | post-install Job → `ensure_schema()` |
+| `ha.*` | File-lease leader election |
+| `splitProcess.enabled` | Separate control + data containers |
+
 ## Install admin UI
 
 Build the admin image with a browser-reachable Admin API URL:
@@ -56,8 +86,9 @@ helm upgrade --install pulsegw-ui charts/pulsegw-admin \
 ## HA control plane (rolling upgrade)
 
 - Keep `podDisruptionBudget.enabled: true` (default chart ships a PDB template) so at least one gateway/CP pod stays ready during drains.
-- For multi-replica **control** role, mount a shared volume for `admin.ha.lease_path` and set `admin.ha.enabled: true` with a per-pod `advertise_url` (see PulseGW docs: HA control plane).
-- Prefer `replicaCount`/`HPA` changes with PDB `minAvailable: 1` (or equivalent) before chaos-killing the leader; expect failover within `lease_ttl_secs`.
+- Enable chart values: `ha.enabled=true` + `persist.pvc.enabled=true` with `accessMode: ReadWriteMany` (lease defaults to `/var/lib/pulsegw/cp.lease` on the PVC).
+- Set `ha.allowedAdvertiseUrls` for follower write-forwarding (SSRF allowlist).
+- Prefer `replicaCount`/`HPA` changes with PDB `minAvailable: 1` before chaos-killing the leader; expect failover within `leaseTtlSecs`.
 
 ## Smoke test
 
@@ -91,6 +122,8 @@ make template
 make package
 make install
 make install-admin
+make install-enterprise   # needs POSTGRES_URL
+make smoke-k8s            # needs cluster + release; uses admin Secret if token unset
 make uninstall
 make uninstall-admin
 ```

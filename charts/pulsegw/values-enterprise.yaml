@@ -1,0 +1,59 @@
+# Enterprise demo overlay — durable persist, split CP/DP, PDB, Redis wiring.
+#
+# Postgres (recommended for multi-writer CP):
+#   helm upgrade --install pulsegw charts/pulsegw \
+#     -f charts/pulsegw/values-enterprise.yaml \
+#     --set adminToken.value="$(openssl rand -hex 32)" \
+#     --set persist.postgresUrl="postgres://pulsegw:secret@postgres:5432/pulsegw" \
+#     --set persist.allowInsecurePostgres=true   # demo sslmode=disable only
+#
+# File persist (no external DB; single-node / lab):
+#   --set persist.backend=file --set persist.pvc.enabled=true \
+#   --set persist.postgresUrl=""
+#
+# Multi-replica HA CP (needs RWX StorageClass):
+#   --set replicaCount=2 --set ha.enabled=true \
+#   --set persist.pvc.enabled=true \
+#   --set persist.pvc.accessMode=ReadWriteMany \
+#   --set ha.allowedAdvertiseUrls="{http://pulsegw-0:9181,http://pulsegw-1:9181}"
+
+replicaCount: 1
+
+splitProcess:
+  enabled: true
+  controlPort: 9181
+
+persist:
+  enabled: true
+  backend: postgres
+  postgresUrl: ""
+  allowInsecurePostgres: false
+  migrateJob:
+    enabled: true
+  pvc:
+    enabled: false
+    size: 1Gi
+    accessMode: ReadWriteOnce
+
+ha:
+  enabled: false
+  leasePath: /var/lib/pulsegw/cp.lease
+  leaseTtlSecs: 10
+  renewSecs: 3
+  allowedAdvertiseUrls: []
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+
+serviceMonitor:
+  enabled: false
+
+# Distributed rate-limit — set when Redis is available:
+extraEnv: []
+# extraEnv:
+#   - name: PULSEGW_REDIS_URL
+#     value: redis://:password@pulsegw-redis:6379

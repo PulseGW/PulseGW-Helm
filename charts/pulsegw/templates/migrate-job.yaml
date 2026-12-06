@@ -1,0 +1,101 @@
+{{- if and .Values.persist.enabled (eq .Values.persist.backend "postgres") .Values.persist.migrateJob.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "pulsegw.fullname" . }}-migrate-{{ .Release.Revision }}
+  labels:
+    {{- include "pulsegw.labels" . | nindent 4 }}
+  annotations:
+    # post-* so ConfigMap + admin Secret already exist (not available to pre-install hooks).
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        {{- include "pulsegw.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: OnFailure
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "pulsegw.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        - name: seed-config
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - /bin/sh
+            - -c
+            - cp "{{ .Values.config.mountPath }}-ro/{{ .Values.config.fileName }}" "{{ .Values.config.mountPath }}/{{ .Values.config.fileName }}"
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: config-ro
+              mountPath: {{ printf "%s-ro" .Values.config.mountPath }}
+              readOnly: true
+            - name: config
+              mountPath: {{ .Values.config.mountPath }}
+      containers:
+        - name: migrate
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          # Boot CP long enough for PersistSink::ensure_schema(), then exit.
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              /usr/local/bin/pulsegw \
+                --role control \
+                --config {{ printf "%s/%s" .Values.config.mountPath .Values.config.fileName }} \
+                --config-watch-secs 0 &
+              PID=$!
+              i=0
+              until curl -fsS http://127.0.0.1:9180/admin/health >/dev/null 2>&1; do
+                i=$((i+1))
+                if [ "$i" -gt 60 ]; then
+                  echo "migrate: admin health did not become ready" >&2
+                  kill "$PID" 2>/dev/null || true
+                  exit 1
+                fi
+                sleep 1
+              done
+              kill "$PID" 2>/dev/null || true
+              wait "$PID" 2>/dev/null || true
+              echo "postgres schema ensure complete"
+          env:
+            - name: RUST_LOG
+              value: info
+            - name: PULSEGW_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pulsegw.adminSecretName" . }}
+                  key: {{ .Values.adminToken.secretKey | default "token" }}
+            - name: PULSEGW_ADMIN_ADDRESS
+              value: "0.0.0.0:9180"
+            {{- if .Values.persist.allowInsecurePostgres }}
+            - name: PULSEGW_ALLOW_INSECURE_POSTGRES
+              value: "1"
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: {{ .Values.config.mountPath }}
+      volumes:
+        - name: config-ro
+          configMap:
+            name: {{ include "pulsegw.fullname" . }}-config
+        - name: config
+          emptyDir: {}
+{{- end }}

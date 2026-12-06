@@ -9,9 +9,49 @@ image:
 
 ## Run control + data as separate containers in the same pod (shared emptyDir config).
 ## Admin Service targets control (:9181); probes hit data observability (:9180).
+## Disk write-back for YAML is activated by `--role control` (not an env var).
 splitProcess:
   enabled: false
   controlPort: 9181
+
+## Durable config-version persist (E3 / E3.7). Rendered into admin.persist via tpl.
+persist:
+  enabled: false
+  ## memory | file | postgres
+  backend: memory
+  ## Required when backend=file.
+  filePath: /var/lib/pulsegw/config-versions.json
+  ## Required when backend=postgres (literal URL; env: refs are not resolved).
+  ## Example: postgres://pulsegw:secret@postgres:5432/pulsegw
+  postgresUrl: ""
+  ## Allow sslmode=disable (demo only). Prefer TLS in production.
+  allowInsecurePostgres: false
+  ## PVC for file persist path and/or HA lease file.
+  ## Multi-replica HA needs accessMode: ReadWriteMany + a supporting StorageClass.
+  pvc:
+    enabled: false
+    name: ""
+    storageClass: ""
+    size: 1Gi
+    accessMode: ReadWriteOnce
+  ## Optional post-install Job that boots CP once to run ensure_schema().
+  ## Schema also auto-migrates on normal CP start; enable for explicit packaging.
+  ## Only created when backend=postgres.
+  migrateJob:
+    enabled: false
+
+## HA file-lease leader election (E10). Rendered into admin.ha via tpl.
+## Requires persist.pvc (shared RWX) when replicaCount > 1.
+## Keep leasePath under the PVC mount (/var/lib/pulsegw) when pvc.enabled.
+ha:
+  enabled: false
+  leasePath: /var/lib/pulsegw/cp.lease
+  leaseTtlSecs: 10
+  renewSecs: 3
+  instanceId: ""
+  advertiseUrl: ""
+  leaseHmacSecret: ""
+  allowedAdvertiseUrls: []
 
 imagePullSecrets: []
 nameOverride: ""
@@ -54,11 +94,13 @@ adminService:
   port: 9180
   annotations: {}
 
-## Gateway YAML rendered into a ConfigMap and mounted at config.mountPath
+## Gateway YAML rendered into a ConfigMap and mounted at config.mountPath.
+## The string is passed through Helm `tpl`, so {{ .Values.persist.* }} / {{ .Values.ha.* }}
+## conditionals below expand at install time.
 config:
   mountPath: /etc/pulsegw
   fileName: gateway.yaml
-  # Override entirely, or leave empty to use the chart's default template.
+  # Override entirely, or leave as-is to use persist/ha values injection.
   gateway: |
     listeners:
       - address: "0.0.0.0:8080"
@@ -67,15 +109,38 @@ config:
       address: "0.0.0.0:9180"
       # Overridden at runtime by PULSEGW_ADMIN_TOKEN from Secret.
       token: "env:PULSEGW_ADMIN_TOKEN"
-      # Optional durable config versions (PVC) / Postgres:
-      # persist:
-      #   backend: file
-      #   path: /var/lib/pulsegw/config-versions.json
-      #   # backend: postgres
-      #   # postgres_url: postgres://pulsegw:pulsegw@postgres:5432/pulsegw
-      # scim:
-      #   token: "scim-secret"
-      #   persist_path: /var/lib/pulsegw/scim.json
+    {{- if .Values.persist.enabled }}
+      persist:
+        backend: {{ .Values.persist.backend | quote }}
+      {{- if eq .Values.persist.backend "file" }}
+        path: {{ .Values.persist.filePath | quote }}
+      {{- end }}
+      {{- if eq .Values.persist.backend "postgres" }}
+        postgres_url: {{ required "persist.postgresUrl is required when persist.backend=postgres" .Values.persist.postgresUrl | quote }}
+      {{- end }}
+    {{- end }}
+    {{- if .Values.ha.enabled }}
+      ha:
+        enabled: true
+        lease_path: {{ .Values.ha.leasePath | quote }}
+        lease_ttl_secs: {{ .Values.ha.leaseTtlSecs }}
+        renew_secs: {{ .Values.ha.renewSecs }}
+      {{- if .Values.ha.instanceId }}
+        instance_id: {{ .Values.ha.instanceId | quote }}
+      {{- end }}
+      {{- if .Values.ha.advertiseUrl }}
+        advertise_url: {{ .Values.ha.advertiseUrl | quote }}
+      {{- end }}
+      {{- if .Values.ha.leaseHmacSecret }}
+        lease_hmac_secret: {{ .Values.ha.leaseHmacSecret | quote }}
+      {{- end }}
+      {{- with .Values.ha.allowedAdvertiseUrls }}
+        allowed_advertise_urls:
+        {{- range . }}
+          - {{ . | quote }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
 
     upstreams:
       - id: httpbin
