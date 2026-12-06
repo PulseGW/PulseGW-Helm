@@ -63,10 +63,14 @@ Service account name
 Admin bearer used in probes and Secret.
 */}}
 {{- define "pulsegw.probeToken" -}}
-{{- if .Values.adminToken.value -}}
-{{- .Values.adminToken.value -}}
+{{- if .Values.adminToken.existingSecret -}}
+{{- /* Probe token unavailable when using an opaque existingSecret; prefer /healthz. */ -}}
+{{- else if not .Values.adminToken.value -}}
+{{- fail "adminToken.value must be set (or adminToken.existingSecret). Generate with: openssl rand -hex 32" -}}
+{{- else if or (eq .Values.adminToken.value "pulsegw-dev-token") (eq .Values.adminToken.value "changeme") (eq .Values.adminToken.value "secret") -}}
+{{- fail "adminToken.value must not be a well-known insecure default" -}}
 {{- else -}}
-pulsegw-dev-token
+{{- .Values.adminToken.value -}}
 {{- end -}}
 {{- end }}
 

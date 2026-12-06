@@ -30,7 +30,8 @@ helm upgrade --install pulsegw charts/pulsegw \
   --namespace pulsegw --create-namespace \
   --set image.repository=pulsegw \
   --set image.tag=dev \
-  --set image.pullPolicy=IfNotPresent
+  --set image.pullPolicy=IfNotPresent \
+  --set adminToken.value="$(openssl rand -hex 32)"
 ```
 
 ## Install admin UI
@@ -65,7 +66,7 @@ kubectl -n pulsegw port-forward svc/pulsegw 8080:8080 &
 kubectl -n pulsegw port-forward svc/pulsegw-admin 9180:9180 &
 kubectl -n pulsegw port-forward svc/pulsegw-ui 8081:80 &
 
-curl -H "Authorization: Bearer pulsegw-dev-token" http://127.0.0.1:9180/admin/health
+curl -H "Authorization: Bearer $PULSEGW_ADMIN_TOKEN" http://127.0.0.1:9180/admin/health
 ```
 
 ## Configuration

@@ -29,10 +29,14 @@ podSecurityContext:
   runAsNonRoot: true
   runAsUser: 10001
   fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
 
 securityContext:
   allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 10001
   capabilities:
     drop:
       - ALL
@@ -62,7 +66,7 @@ config:
     admin:
       address: "0.0.0.0:9180"
       # Overridden at runtime by PULSEGW_ADMIN_TOKEN from Secret.
-      token: "pulsegw-dev-token"
+      token: "env:PULSEGW_ADMIN_TOKEN"
       # Optional durable config versions (PVC) / Postgres:
       # persist:
       #   backend: file
@@ -101,8 +105,9 @@ adminToken:
   # Create chart Secret unless existingSecret is set.
   existingSecret: ""
   secretKey: token
-  # Token value for generated Secret + probes. Override in production.
-  value: "pulsegw-dev-token"
+  # Required when existingSecret is empty. Must not be a well-known default.
+  # Example: --set adminToken.value=$(openssl rand -hex 32)
+  value: ""
 
 resources:
   requests:
@@ -165,7 +170,8 @@ podDisruptionBudget:
   maxUnavailable: null
 
 networkPolicy:
-  enabled: false
+  # Prefer enabling in production; split proxy vs admin peers when possible.
+  enabled: true
   # Optional peer selectors; empty = allow from anywhere in-cluster to proxy/admin ports.
   ingressFrom: []
 

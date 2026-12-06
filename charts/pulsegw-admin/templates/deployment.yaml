@@ -36,11 +36,11 @@ spec:
             {{- toYaml .Values.securityContext | nindent 12 }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          # Skip nginx docker-entrypoint (chown) so drop-all capabilities work.
+          # Skip nginx docker-entrypoint so drop-all capabilities work on unprivileged image.
           command: ["nginx", "-g", "daemon off;"]
           ports:
             - name: http
-              containerPort: 80
+              containerPort: 8080
               protocol: TCP
           {{- with .Values.extraEnv }}
           env:
