@@ -40,6 +40,9 @@ spec:
     {{- end }}
 {{- end }}
 {{- if .Values.adminIngress.enabled }}
+{{- if not .Values.adminIngress.tls }}
+{{- fail "adminIngress.enabled requires adminIngress.tls (at least one host/secretName). Refusing plaintext admin ingress." -}}
+{{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -56,7 +59,6 @@ spec:
   {{- with .Values.adminIngress.className }}
   ingressClassName: {{ . }}
   {{- end }}
-  {{- if .Values.adminIngress.tls }}
   tls:
     {{- range .Values.adminIngress.tls }}
     - hosts:
@@ -65,7 +67,6 @@ spec:
         {{- end }}
       secretName: {{ .secretName }}
     {{- end }}
-  {{- end }}
   rules:
     {{- range .Values.adminIngress.hosts }}
     - host: {{ .host | quote }}

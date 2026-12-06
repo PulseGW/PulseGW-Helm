@@ -161,6 +161,11 @@ adminIngress:
       paths:
         - path: /
           pathType: Prefix
+  # Required when enabled: template fails if empty.
+  # Example:
+  # tls:
+  #   - hosts: [pulsegw-admin.local]
+  #     secretName: pulsegw-admin-tls
   tls: []
 
 ## Keep ≥1 pod during rolling upgrades / node drains (HA CP guidance).
