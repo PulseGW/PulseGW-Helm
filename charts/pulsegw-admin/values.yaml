@@ -17,13 +17,24 @@ serviceAccount:
 podAnnotations: {}
 podLabels: {}
 
-podSecurityContext: {}
+podSecurityContext:
+  fsGroup: 101
 
+## Official nginx image chowns cache dirs at start; keep CAP_CHOWN via not dropping ALL,
+## or use emptyDirs + command override (deployment template). For restricted PSS, prefer
+## nginxinc/nginx-unprivileged and listen 8080.
 securityContext:
   allowPrivilegeEscalation: false
+  runAsUser: 0
   capabilities:
     drop:
       - ALL
+    add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
+      - DAC_OVERRIDE
 
 service:
   type: ClusterIP
