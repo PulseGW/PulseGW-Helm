@@ -4,11 +4,11 @@ description: Helm chart for PulseGW — high-performance API Gateway
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
-home: https://github.com/keremzytn/PulseGW
+home: https://github.com/PulseGW/PulseGW
 sources:
-  - https://github.com/keremzytn/PulseGW
-  - https://github.com/keremzytn/PulseGW-Docker
-  - https://github.com/keremzytn/PulseGW-Helm
+  - https://github.com/PulseGW/PulseGW
+  - https://github.com/PulseGW/PulseGW-Docker
+  - https://github.com/PulseGW/PulseGW-Helm
 keywords:
   - api-gateway
   - reverse-proxy

@@ -22,7 +22,7 @@ Port-forward for a quick smoke test:
 {{- end }}
 
 Image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
-Build the image from https://github.com/keremzytn/PulseGW-Docker before installing if using the default tag.
+Build the image from https://github.com/PulseGW/PulseGW-Docker before installing if using the default tag.
 {{- if gt (int .Values.replicaCount) 1 }}
 Note: replicaCount={{ .Values.replicaCount }} — set PULSEGW_REDIS_URL for shared rate-limit; Admin live edits are per-pod until GitOps reload.
 {{- end }}

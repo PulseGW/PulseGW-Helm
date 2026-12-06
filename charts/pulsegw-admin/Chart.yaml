@@ -4,11 +4,11 @@ description: Helm chart for PulseGW Admin UI
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
-home: https://github.com/keremzytn/PulseGW-Admin
+home: https://github.com/PulseGW/PulseGW-Admin
 sources:
-  - https://github.com/keremzytn/PulseGW-Admin
-  - https://github.com/keremzytn/PulseGW-Docker
-  - https://github.com/keremzytn/PulseGW-Helm
+  - https://github.com/PulseGW/PulseGW-Admin
+  - https://github.com/PulseGW/PulseGW-Docker
+  - https://github.com/PulseGW/PulseGW-Helm
 keywords:
   - api-gateway
   - dashboard
